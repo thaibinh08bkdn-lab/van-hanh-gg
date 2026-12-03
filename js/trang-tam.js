@@ -251,6 +251,40 @@
       if (files.length) run(() => importFiles(files, legacy));
     };
   }
+  el('goi-button').onclick = () => el('goi-input').click();
+  el('goi-input').onchange = event => {
+    const files = Array.from(event.target.files);
+    event.target.value = '';
+    if (files.length) run(() => window.GoiNhatKy.importFiles(files, {
+      loadZip, notice, progress,
+      confirm(name, note, summary, rows) {
+        const dialog = el('goi-confirm');
+        el('goi-preview').textContent = [name, note, summary, ...rows].filter(Boolean).join('\n');
+        dialog.returnValue = 'cancel';
+        dialog.showModal();
+        return new Promise(resolve => dialog.addEventListener('close',
+          () => resolve(dialog.returnValue === 'apply'), {once: true}));
+      }
+    }));
+  };
+  el('goi-status').onclick = () => run(async () => {
+    el('goi-text').value = await window.GoiNhatKy.statusText();
+    el('goi-copy-result').textContent = '';
+    el('goi-copy-dialog').showModal();
+  });
+  el('goi-copy').onclick = async () => {
+    const field = el('goi-text');
+    const result = el('goi-copy-result');
+    try {
+      await navigator.clipboard.writeText(field.value);
+      result.textContent = 'Đã sao chép. Anh có thể dán vào Claude.';
+    } catch {
+      field.focus();
+      field.select();
+      field.setSelectionRange(0, field.value.length);
+      result.textContent = 'Hãy chọn Sao chép trong menu của thiết bị.';
+    }
+  };
   el('backup-json').onclick = () => run(() => prepareBackup(false));
   el('backup-zip').onclick = () => run(() => prepareBackup(true));
   el('download-backup').onclick = () => run(async () => {

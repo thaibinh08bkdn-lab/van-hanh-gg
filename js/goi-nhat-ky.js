@@ -3,7 +3,10 @@
   const db = window.GGDB;
   const app = 'nk';
   const marker = 'goi-da-nhap';
-  const columns = new Set(['items', 'logs', 'equip', 'roomdocs', 'people', 'files', 'dcats', 'progress', 'wx']);
+  const columns = {
+    items: 'Việc/lỗi', logs: 'Nhật ký', equip: 'Thiết bị', roomdocs: 'Hồ sơ phòng', people: 'Nhân sự',
+    files: 'Hồ sơ', dcats: 'Hạng mục', progress: 'Tiến độ', wx: 'Thời tiết'
+  };
   const photoArrays = new Set(['photos', 'after', 'issuesPhotos', 'notePhotos', 'ph']);
   const photoSingles = new Set(['photo', 'cccdFront', 'cccdBack', 'img', 'xlsx']);
   const attachmentArrays = new Set(['files', 'docs', 'scans']);
@@ -21,20 +24,23 @@
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   const text = value => typeof value === 'string' && value.trim();
   const requireThat = (condition, message) => { if (!condition) throw new Error(message); };
-  const today = () => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Ho_Chi_Minh'}).format();
+  const localDate = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Ho_Chi_Minh'});
+  const today = () => localDate.format(new Date());
+  const dayOf = value => date(value) ? value
+    : text(value) && Number.isFinite(Date.parse(value)) ? localDate.format(new Date(value)) : '';
   const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
     value => value.toString(16).padStart(2, '0')).join('');
 
-  function validateTree(value, ids, path = []) {
+  function validateTree(value, ids) {
     if (typeof value === 'number') requireThat(Number.isFinite(value), 'Số trong gói không hợp lệ.');
     // Some legacy templates interpolate fields directly. Reject markup and attribute delimiters there.
-    if (typeof value === 'string') requireThat(!/[<>"'`&\\\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value),
+    if (typeof value === 'string') requireThat(!/[<>"'`\\\u0000-\u0008\u000b\u000c\u000e-\u001f]|&(?:#|[A-Za-z]+;)/.test(value),
       'Dữ liệu bản ghi chứa ký tự HTML hoặc ký tự điều khiển. Hãy dùng dấu câu Unicode.');
     if (!value || typeof value !== 'object') return;
     const checkId = id => requireThat(typeof id === 'string' && hex.test(id) && ids.has(id),
       'Ảnh hoặc tệp tham chiếu thiếu trong gói, hoặc mã ảnh không hợp lệ.');
     for (const [key, child] of Object.entries(value)) {
-      requireThat(!['__proto__', 'constructor', 'prototype'].includes(key) && !/[<>"'`&\\\u0000-\u001f]/.test(key),
+      requireThat(!['__proto__', 'constructor', 'prototype'].includes(key) && !/[<>"'`\\\u0000-\u001f]|&(?:#|[A-Za-z]+;)/.test(key),
         'Tên trường không hợp lệ.');
       if (photoArrays.has(key)) {
         requireThat(Array.isArray(child), 'Danh sách ảnh không hợp lệ.');
@@ -44,11 +50,11 @@
       } else if (key === 'sp') {
         requireThat(object(child), 'Bản đồ ảnh theo giai đoạn không hợp lệ.');
         Object.keys(child).forEach(checkId);
-      } else if (attachmentArrays.has(key) && !(path.length === 0 && columns.has(key))) {
+      } else if (attachmentArrays.has(key)) {
         requireThat(Array.isArray(child), 'Danh sách tệp không hợp lệ.');
         child.forEach(entry => checkId(object(entry) ? entry.id : entry));
       }
-      validateTree(child, ids, [...path, key]);
+      validateTree(child, ids);
     }
   }
 
@@ -96,7 +102,8 @@
     }
     const keys = new Set();
     for (const row of manifest.docs) {
-      requireThat(object(row) && columns.has(row.col) && typeof row.id === 'string' && keyPattern.test(row.id)
+      requireThat(object(row) && typeof row.col === 'string' && Object.hasOwn(columns, row.col)
+        && typeof row.id === 'string' && keyPattern.test(row.id)
         && !['__proto__', 'constructor', 'prototype'].includes(row.id)
         && ['them', 'capNhat', 'vaTruong'].includes(row.cheDo) && object(row.data)
         && !Object.hasOwn(row.data, 'id'), 'Bản ghi gói không hợp lệ.');
@@ -227,7 +234,11 @@
         meta.put({k: marker, v: {...history?.v, [pack.hash]: updatedAt}});
       }
     } catch (error) {
-      if (commit) tx.abort();
+      if (commit) {
+        try { tx.abort(); } catch (abortError) {
+          if (abortError.name !== 'InvalidStateError') throw abortError;
+        }
+      }
       await done.catch(() => {});
       throw error;
     }
@@ -253,12 +264,14 @@
   }
 
   function describe({col, id, data, state, occupied}) {
-    const places = [data, ...(data.works || []), ...(data.accepts || []), ...(data.dirs || [])]
+    const list = value => Array.isArray(value) ? value : [];
+    const places = [data, ...list(data.works), ...list(data.accepts), ...list(data.dirs)]
       .filter(row => row?.floor).map(row => [row.floor, row.area].filter(Boolean).join(' / '));
-    for (const floor of data.floors || []) {
+    for (const floor of list(data.floors)) {
       if (!places.some(place => place === floor || place.startsWith(floor + ' / '))) places.push(floor);
     }
-    return [col + ' / ' + id, data.date && data.date !== id ? data.date : '',
+    const day = dayOf(data.date) || dayOf(data.created) || dayOf(data.updated);
+    return [columns[col] + ' / ' + id, day === id ? '' : day,
       [...new Set(places)].join(', '), data.title,
       occupied ? 'Bỏ qua (mã đã tồn tại)' : {add: 'Thêm', update: 'Cập nhật', skip: 'Bỏ qua (y hệt)'}[state]]
       .filter(Boolean).join(' · ');
@@ -290,11 +303,6 @@
     const [items, logs] = await Promise.all([db.all(app, 'items'), db.all(app, 'logs')]);
     const end = today();
     const start = days => new Date(Date.parse(end) - (days - 1) * 86400000).toISOString().slice(0, 10);
-    const dayOf = value => {
-      if (date(value)) return value;
-      if (!value || !Number.isFinite(Date.parse(value))) return '';
-      return new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Ho_Chi_Minh'}).format(new Date(value));
-    };
     const visible = value => String(value ?? '').replace(/\s+/g, ' ').trim();
     const open = items.filter(({data}) => ['viec', 'loi'].includes(data.kind) && !['xong', 'dong'].includes(data.status)
       && [data.created, data.updated].map(dayOf).some(day => day >= start(30) && day <= end));

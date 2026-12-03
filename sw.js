@@ -1,12 +1,12 @@
 'use strict';
 
 const PREFIX = 'vhgg-';
-const VERSION = 'v1';
+const VERSION = 'v2';
 const APP_CACHE = PREFIX + VERSION + '-app';
 const CDN_CACHE = PREFIX + VERSION + '-cdn';
 const base = new URL(self.registration.scope);
 const local = [
-  'index.html', 'ky-thuat.html', 'nhat-ky.html', 'js/db.js', 'js/kho.js', 'js/trang-tam.js',
+  'index.html', 'ky-thuat.html', 'nhat-ky.html', 'js/db.js', 'js/kho.js', 'js/trang-tam.js', 'js/goi-nhat-ky.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'
 ];
 const cdnHosts = new Set(['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com']);

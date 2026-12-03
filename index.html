@@ -38,11 +38,14 @@
     progress {display:block;width:100%;margin-top:10px;accent-color:var(--blue)}
     [hidden] {display:none!important}
     button:disabled {opacity:.65;cursor:wait}
-    #notice {overflow-wrap:anywhere}
+    #notice,#goi-preview {overflow-wrap:anywhere;white-space:pre-line}
+    #goi-text {width:100%;min-height:150px;margin:8px 0;font:inherit;font-size:16px;color:var(--ink);background:var(--card)}
+    #goi-button {flex:1 1 100%;min-height:56px}
     :focus-visible {outline:3px solid #698ff7;outline-offset:3px}
   </style>
   <script defer src="js/db.js"></script>
   <script defer src="js/kho.js"></script>
+  <script defer src="js/goi-nhat-ky.js"></script>
   <script defer src="js/trang-tam.js"></script>
 </head>
 <body>
@@ -52,6 +55,14 @@
     <a href="ky-thuat.html">Kỹ thuật <span aria-hidden="true">›</span></a>
     <a href="nhat-ky.html">Nhật ký công trình <span aria-hidden="true">›</span></a>
   </nav>
+  <section aria-labelledby="goi-heading">
+    <h2 id="goi-heading">Gói nhật ký</h2>
+    <div class="actions">
+      <button id="goi-button" class="primary" type="button">Nhập gói nhật ký</button>
+      <button id="goi-status" type="button">Trạng thái gửi Claude</button>
+    </div>
+    <input id="goi-input" type="file" accept=".zip,application/zip" multiple hidden>
+  </section>
   <section aria-labelledby="files-heading">
     <h2 id="files-heading">Dữ liệu trên máy</h2>
     <div class="actions">
@@ -97,6 +108,27 @@
       <div class="actions">
         <button value="cancel" autofocus>Hủy</button>
         <button class="primary" value="apply">Xác nhận</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="goi-confirm" aria-labelledby="goi-title">
+    <form method="dialog">
+      <h2 id="goi-title">Xem trước gói nhật ký</h2>
+      <p id="goi-preview"></p>
+      <div class="actions">
+        <button value="cancel" autofocus>Hủy</button>
+        <button class="primary" value="apply">Xác nhận nhập</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="goi-copy-dialog" aria-labelledby="goi-copy-title">
+    <form method="dialog">
+      <h2 id="goi-copy-title">Trạng thái gửi Claude</h2>
+      <textarea id="goi-text" aria-label="Văn bản gửi Claude" readonly></textarea>
+      <p id="goi-copy-result" role="status"></p>
+      <div class="actions">
+        <button id="goi-copy" class="primary" type="button">Sao chép</button>
+        <button value="close">Đóng</button>
       </div>
     </form>
   </dialog>
